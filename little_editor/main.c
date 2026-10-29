@@ -84,6 +84,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 	// NOTE(Giovanni): Need to handle failure on most of these..
 	SDL_Window *window = SDL_CreateWindow("little editor", 1280, 720, 0);
 	SDL_Renderer *renderer = SDL_CreateRenderer(window, "");
+	SDL_SetRenderVSync(renderer, true);
 	TTF_Font  *font = TTF_OpenFont("../data/Iosevka.ttf", fontSize);
 	TTF_TextEngine *engine = TTF_CreateRendererTextEngine(renderer);
 	TTF_Text *text = TTF_CreateText(engine, font, buf->data, buf->size);
@@ -100,14 +101,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 	f32 caretX = 0;
 	f32 caretY = 0;
 	f32 caretW = fontSize / 2;
-	f32 caretH = TTF_GetFontHeight(font);
+	f32 caretH = (f32)TTF_GetFontHeight(font);
 
 	static b32 running = true;
-	b32 capsLock = false;
+	b32 shiftDown = false;
 	while (running)
 	{
 		SDL_Event event;
 		SDL_PollEvent(&event);
+		SDL_StartTextInput(window);
 
 		switch (event.type)
 		{
@@ -118,24 +120,51 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 			break;
 		case SDL_EVENT_KEY_UP:
 			if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
-				capsLock = false;
+				shiftDown = false;
 			break;
+		case SDL_EVENT_TEXT_INPUT:
+		{
+			u8 insert = (u8)event.text.text[0];
+			if (shiftDown)
+			{
+				event.key.key -= 32;
+			}
+
+			caretX += caretW;
+			buf = string8_join_char(buf, insert);
+			text = TTF_CreateText(engine, font, buf->data, buf->size);
+		}
 		case SDL_EVENT_KEY_DOWN:
+			if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
 			// CAPS LOCK / SHIFT HANDLING
 			if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
-				capsLock = true;
+			{
+				shiftDown = true;
+			}
 			else if (event.key.scancode == SDL_SCANCODE_CAPSLOCK)
-				capsLock = !capsLock;
+			{
+				shiftDown = !shiftDown;
+			}
 			//
-			if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
 			else if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
 			{
-				if (buf->size >= 1)
+				if (buf->size > 1)
 				{
-					if (buf->data[buf->size] == '\n')
+					if (buf->data[buf->size - 2] == '\n')
+					{
 						caretY -= caretH;
-					else
+
+						i64 i = 0;
+						while (ISASCII(buf->data[i]) && buf->data[i] != '\n')
+							i++;
+						caretX = caretW * i;
+						
+					}
+					else{
 						caretX -= caretW;
+						
+					}
+
 				}
 				buf = string8_delete_last(buf);
 				text = TTF_CreateText(engine, font, buf->data, buf->size);
@@ -148,35 +177,27 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 				buf = string8_join_char(buf, insert);
 				text = TTF_CreateText(engine, font, buf->data, buf->size);
 			}
-			else if (ISASCII(event.key.key))
-			{
-				if (capsLock)
-				{
-					event.key.key -= 32;
-				}
-				
-				caretX += caretW;
-				u8 insert = (u8)event.key.key;
-				buf = string8_join_char(buf, insert);
-				text = TTF_CreateText(engine, font, buf->data, buf->size);
-			}
+
 			break;
 		}
 
 		SDL_RenderClear(renderer);
 
 		SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-
 		TTF_DrawRendererText(text, 0, 0);
+		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 
+
+		SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
 		SDL_FRect caret = { .x = caretX, .y = caretY, .w = caretW, .h = caretH };
-
 		SDL_RenderFillRect(renderer, &caret);
 		SDL_RenderRect(renderer, &caret);
+		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 
 		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 
 		SDL_RenderPresent(renderer);
+		
 	}
 
 	TTF_CloseFont(font);
