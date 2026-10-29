@@ -1,88 +1,18 @@
+#include "types.h"
+#include "string8.h"
+
 #include <Windows.h>
 #include <SDL3\SDL.h>
 #include <SDL3_ttf\SDL_ttf.h>
-
-#define EXCEPTION(m) MessageBoxA(0, (m), "Exception Thrown!", MB_ICONERROR|MB_OK); __debugbreak(); PostQuitMessage(0xff)
-#define ASSERT(c) if(!c) { MessageBoxA(0, (c), "Exception Thrown!", MB_ICONERROR|MB_OK); __debugbreak(); PostQuitMessage(0xff);}
-#define ISASCII(c)  ((c & ~0x7F) == 0)
-
-typedef			 __int8  i8;
-typedef			 __int16 i16;
-typedef			 __int32 i32;
-typedef			 __int64 i64;
-typedef unsigned __int8  u8;
-typedef unsigned __int16 u16;
-typedef unsigned __int32 u32;
-typedef unsigned __int64 u64;
-
-typedef float  f32;
-typedef double f64;
-
-typedef i32 b32;
-#define true 1
-#define false 0
-
-typedef struct{
-	u8 *data;
-	u64 size;
-} String8;
-
-typedef struct{
-    u8 r,g,b,a;
-} Color;
-
-String8 *string8_create(const char* cString)
-{
-	//ASSERT(cString);
-    
-	u64 len = strlen(cString) + 1;
-    
-	String8 *result = (String8 *)VirtualAlloc(NULL, sizeof(String8), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-	//ASSERT(result);
-	
-	result->data = VirtualAlloc(NULL, len, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-	strncpy_s(result->data, len, cString, _TRUNCATE);
-	result->size = len;
-    
-	return result;
-}
-String8 *string8_join_char(String8 *first, u8 second)
-{
-	//ASSERT(cString);
-    
-	String8 *result = (String8 *)VirtualAlloc(NULL, sizeof(String8), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-	//ASSERT(result);
-	u64 finalSize = first->size + 1;
-	result->data = VirtualAlloc(result->data, finalSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-	strncpy_s(result->data, first->size, first->data, _TRUNCATE);
-	strcat_s(result->data, finalSize, &second);
-	result->size = finalSize;
-    
-	return result;
-}
-
-String8 *string8_delete_last(String8 *str)
-{
-	//ASSERT(cString);
-	if (str->size <= 1) return str;
-    
-	String8 *result = (String8 *)VirtualAlloc(NULL, sizeof(String8), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-	//ASSERT(result);
-	u64 finalSize = str->size - 1;
-	result->data = VirtualAlloc(result->data, finalSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-	strncpy_s(result->data, str->size - 1, str->data, _TRUNCATE);
-	result->size = finalSize;
-    
-	return result;
-}
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 				   LPSTR lpCmdLine, int nCmdShow)
 {
 	SDL_Init(SDL_INIT_VIDEO);
 	TTF_Init();
+    
     Color textColor = {255,255,255,0};
-	String8 *buf = string8_create("");
+    String8 *buf = string8_create("");
 	float fontSize = 32.0f;
     
 	// NOTE(Giovanni): Need to handle failure on most of these..
@@ -211,7 +141,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
             // DEBUG
             if(event.key.scancode == SDL_SCANCODE_F11)
             {
-                //NOTIMPLEMENTED
+                // NOTIMPLEMENTED
                 // THIS SHOULD PRINT DEBUG STATS???
                 // OR SOMETHING LIKE THAT
             }
