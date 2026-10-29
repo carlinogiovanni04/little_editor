@@ -48,10 +48,25 @@ String8 *string8_join_char(String8 *first, u8 second)
 
 	String8 *result = (String8 *)VirtualAlloc(NULL, sizeof(String8), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 	//ASSERT(result);
-	u64 finalSize = first->size + 2;
+	u64 finalSize = first->size + 1;
 	result->data = VirtualAlloc(result->data, finalSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 	strncpy_s(result->data, first->size, first->data, _TRUNCATE);
 	strcat_s(result->data, finalSize, &second);
+	result->size = finalSize;
+
+	return result;
+}
+
+String8 *string8_delete_last(String8 *str)
+{
+	//ASSERT(cString);
+	if (str->size <= 1) return str;
+
+	String8 *result = (String8 *)VirtualAlloc(NULL, sizeof(String8), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	//ASSERT(result);
+	u64 finalSize = str->size - 1;
+	result->data = VirtualAlloc(result->data, finalSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	strncpy_s(result->data, str->size - 1, str->data, _TRUNCATE);
 	result->size = finalSize;
 
 	return result;
@@ -64,11 +79,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 	TTF_Init();
 
 	String8 *buf = string8_create("");
+	float fontSize = 32.0f;
 
 	// NOTE(Giovanni): Need to handle failure on most of these..
 	SDL_Window *window = SDL_CreateWindow("little editor", 1280, 720, 0);
 	SDL_Renderer *renderer = SDL_CreateRenderer(window, "");
-	TTF_Font  *font = TTF_OpenFont("../data/Iosevka.ttf", 32.0f);
+	TTF_Font  *font = TTF_OpenFont("../data/Iosevka.ttf", fontSize);
 	TTF_TextEngine *engine = TTF_CreateRendererTextEngine(renderer);
 	TTF_Text *text = TTF_CreateText(engine, font, buf->data, buf->size);
 
@@ -79,6 +95,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		OutputDebugStringA("\n");
 		__debugbreak();
 	}
+
+
+	f32 caretX = 0;
+	f32 caretY = 0;
+	f32 caretW = fontSize / 2;
+	f32 caretH = TTF_GetFontHeight(font);
 
 	static b32 running = true;
 	while (running)
@@ -91,12 +113,30 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		case SDL_EVENT_QUIT:
 			running = false;
 		case SDL_EVENT_KEY_DOWN:
-			if (event.key.scancode == SDL_SCANCODE_ESCAPE)
+			if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
+			else if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
 			{
-				running = false;
+				if (buf->size >= 1)
+				{
+					if (buf->data[buf->size] == '\n')
+						caretY -= caretH;
+					else
+						caretX -= caretW;
+				}
+				buf = string8_delete_last(buf);
+				text = TTF_CreateText(engine, font, buf->data, buf->size);
+			}
+			else if (event.key.scancode == SDL_SCANCODE_RETURN)
+			{
+				caretY += caretH;
+				caretX = 0;
+				u8 insert = '\n';
+				buf = string8_join_char(buf, insert);
+				text = TTF_CreateText(engine, font, buf->data, buf->size);
 			}
 			else if (ISASCII(event.key.key))
 			{
+				caretX += caretW;
 				u8 insert = (u8)event.key.key;
 				buf = string8_join_char(buf, insert);
 				text = TTF_CreateText(engine, font, buf->data, buf->size);
@@ -106,11 +146,23 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		SDL_RenderClear(renderer);
 
 		SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-		TTF_DrawRendererText(text, 100, 100);
+
+		TTF_DrawRendererText(text, 0, 0);
+
+		SDL_FRect caret = { .x = caretX, .y = caretY, .w = caretW, .h = caretH };
+
+		SDL_RenderFillRect(renderer, &caret);
+		SDL_RenderRect(renderer, &caret);
+
 		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 
 		SDL_RenderPresent(renderer);
 	}
+
+	TTF_CloseFont(font);
+	SDL_DestroyRenderer(renderer);
+	SDL_DestroyWindow(window);
+	SDL_Quit();
 
 	return 0;
 }
