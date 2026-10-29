@@ -103,6 +103,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 	f32 caretH = TTF_GetFontHeight(font);
 
 	static b32 running = true;
+	b32 capsLock = false;
 	while (running)
 	{
 		SDL_Event event;
@@ -110,9 +111,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 
 		switch (event.type)
 		{
+
+		
 		case SDL_EVENT_QUIT:
 			running = false;
+			break;
+		case SDL_EVENT_KEY_UP:
+			if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
+				capsLock = false;
+			break;
 		case SDL_EVENT_KEY_DOWN:
+			// CAPS LOCK / SHIFT HANDLING
+			if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
+				capsLock = true;
+			else if (event.key.scancode == SDL_SCANCODE_CAPSLOCK)
+				capsLock = !capsLock;
+			//
 			if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
 			else if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
 			{
@@ -136,11 +150,17 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 			}
 			else if (ISASCII(event.key.key))
 			{
+				if (capsLock)
+				{
+					event.key.key -= 32;
+				}
+				
 				caretX += caretW;
 				u8 insert = (u8)event.key.key;
 				buf = string8_join_char(buf, insert);
 				text = TTF_CreateText(engine, font, buf->data, buf->size);
 			}
+			break;
 		}
 
 		SDL_RenderClear(renderer);
