@@ -3,6 +3,8 @@
 #ifndef STRING8_H
 #define STRING8_H
 
+#include "types.h"
+
 typedef struct{
 	u8 *data;
 	u64 size;

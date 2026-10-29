@@ -1,6 +1,8 @@
 #include "string8.h"
 #include "types.h"
 
+#include <Windows.h>
+
 String8 *string8_create(const char* cString)
 {
 	//ASSERT(cString);

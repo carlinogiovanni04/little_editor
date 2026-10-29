@@ -1,63 +1,77 @@
 #include "types.h"
 #include "string8.h"
+#include "textfont.h"
+#include "arena.h"
 
 #include <Windows.h>
 #include <SDL3\SDL.h>
-#include <SDL3_ttf\SDL_ttf.h>
+
+
+typedef struct
+{
+    String8 *buffer; // The text inserted by the user, "" by default.
+    u64 lines;       // Number of lines in the buf (\n on linux AND Win32) - TODO \r\n
+    TextFont *font;
+}TextEngine;
+
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
-				   LPSTR lpCmdLine, int nCmdShow)
+                   LPSTR lpCmdLine, int nCmdShow)
 {
-	SDL_Init(SDL_INIT_VIDEO);
-	TTF_Init();
+    Arena *arena = arena_init(1024 * 1024 * 1024);
     
-    Color textColor = {255,255,255,0};
+    SDL_Init(SDL_INIT_VIDEO);
+    TTF_Init();
+    
+    Color textColor = {255,255,255,255};
     String8 *buf = string8_create("");
-	float fontSize = 32.0f;
     
-	// NOTE(Giovanni): Need to handle failure on most of these..
-	SDL_Window *window = SDL_CreateWindow("little editor", 1280, 720, 0);
-	SDL_Renderer *renderer = SDL_CreateRenderer(window, "");
-	SDL_SetRenderVSync(renderer, true);
-	TTF_Font  *font = TTF_OpenFont("data/Iosevka.ttf", fontSize);
-	TTF_TextEngine *engine = TTF_CreateRendererTextEngine(renderer);
-	TTF_Text *text = TTF_CreateText(engine, font, buf->data, buf->size);
+    // NOTE(Giovanni): Need to handle failure on most of these..
+    SDL_Window *window = SDL_CreateWindow("little editor", 1280, 720, 0);
+    SDL_Renderer *renderer = SDL_CreateRenderer(window, "");
+    SDL_SetRenderVSync(renderer, true);
     
-	if (!text || !engine || !font || !renderer || !window)
-	{
-		OutputDebugStringA("Uuuh, something happened, error code: ");
-		OutputDebugStringA(SDL_GetError());
-		OutputDebugStringA("\n");
-		__debugbreak();
-	}
+    TextFont *font = text_font_init(arena, "data/Iosevka.ttf", 32.0f);
+    
+    //TTF_Font  *font = TTF_OpenFont("data/Iosevka.ttf", fontSize);
+    TTF_TextEngine *engine = TTF_CreateRendererTextEngine(renderer);
+    TTF_Text *text = TTF_CreateText(engine, font->obj, buf->data, buf->size);
+    //if (!text || !engine || !font || !renderer || !window)
+    //{
+    //OutputDebugStringA("Uuuh, something happened, error code: ");
+    //OutputDebugStringA(SDL_GetError());
+    //OutputDebugStringA("\n");
+    //__debugbreak();
+    //}
     
     
-	f32 caretX = 0;
-	f32 caretY = 0;
-	f32 caretW = fontSize / 2;
-	f32 caretH = (f32)TTF_GetFontHeight(font);
     
-	i32 lines = 0;
+    f32 caretX = 0;
+    f32 caretY = 0;
+    f32 caretH = (f32)TTF_GetFontHeight(font->obj);
+    f32 caretW = 16.0f;
     
-	static b32 running = true;
-	b32 shiftDown = false;
-	while (running)
-	{
-		SDL_Event event;
-		SDL_PollEvent(&event);
-		SDL_StartTextInput(window);
+    i32 lines = 0;
+    
+    static b32 running = true;
+    b32 shiftDown = false;
+    while (running)
+    {
+        SDL_Event event;
+        SDL_PollEvent(&event);
+        SDL_StartTextInput(window);
         
-		switch (event.type)
-		{
+        switch (event.type)
+        {
             
             
             case SDL_EVENT_QUIT:
-			running = false;
-			break;
+            running = false;
+            break;
             case SDL_EVENT_KEY_UP:
-			if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
-				shiftDown = false;
-			break;
+            if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
+                shiftDown = false;
+            break;
             case SDL_EVENT_TEXT_INPUT:
             {
                 u8 insert = (u8)event.text.text[0];
@@ -68,52 +82,52 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                 
                 caretX += caretW;
                 buf = string8_join_char(buf, insert);
-                text = TTF_CreateText(engine, font, buf->data, buf->size);
+                text = TTF_CreateText(engine, font->obj, buf->data, buf->size);
             }
             case SDL_EVENT_KEY_DOWN:
-			if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
-			// CAPS LOCK / SHIFT HANDLING
-			if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
-			{
-				shiftDown = true;
-			}
-			else if (event.key.scancode == SDL_SCANCODE_CAPSLOCK)
-			{
-				shiftDown = !shiftDown;
-			}
-			//
-			else if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
-			{
-				if (buf->size > 1)
-				{
-					if (buf->data[buf->size - 2] == '\n')
-					{
-						caretY -= caretH;
+            if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
+            // CAPS LOCK / SHIFT HANDLING
+            if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
+            {
+                shiftDown = true;
+            }
+            else if (event.key.scancode == SDL_SCANCODE_CAPSLOCK)
+            {
+                shiftDown = !shiftDown;
+            }
+            //
+            else if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
+            {
+                if (buf->size > 1)
+                {
+                    if (buf->data[buf->size - 2] == '\n')
+                    {
+                        caretY -= caretH;
                         
-						i64 i = 0;
-						while (ISASCII(buf->data[i]) && buf->data[i] != '\n')
-							i++;
-						caretX = caretW * i;
-						
-					}
-					else{
-						caretX -= caretW;
-						
-					}
+                        i64 i = 0;
+                        while (ISASCII(buf->data[i]) && buf->data[i] != '\n')
+                            i++;
+                        caretX = caretW * i;
+                        
+                    }
+                    else{
+                        caretX -= caretW;
+                        
+                    }
                     
-				}
-				buf = string8_delete_last(buf);
-				text = TTF_CreateText(engine, font, buf->data, buf->size);
-			}
-			else if (event.key.scancode == SDL_SCANCODE_RETURN)
-			{
-				caretY += caretH;
-				caretX = 0;
-				u8 insert = '\n';
-				buf = string8_join_char(buf, insert);
-				text = TTF_CreateText(engine, font, buf->data, buf->size);
-				lines += 1;
-			}
+                }
+                buf = string8_delete_last(buf);
+                text = TTF_CreateText(engine, font->obj, buf->data, buf->size);
+            }
+            else if (event.key.scancode == SDL_SCANCODE_RETURN)
+            {
+                caretY += caretH;
+                caretX = 0;
+                u8 insert = '\n';
+                buf = string8_join_char(buf, insert);
+                text = TTF_CreateText(engine, font->obj, buf->data, buf->size);
+                lines += 1;
+            }
             
             // COLOR CHANGING
             else if(event.key.scancode == SDL_SCANCODE_F1)
@@ -138,37 +152,32 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                 textColor.a = 255;
             }
             
-            // DEBUG
-            if(event.key.scancode == SDL_SCANCODE_F11)
-            {
-                // NOTIMPLEMENTED
-                // THIS SHOULD PRINT DEBUG STATS???
-                // OR SOMETHING LIKE THAT
-            }
             
-			break;
-		}
+            
+            break;
+        }
         
-		SDL_RenderClear(renderer);
         
-		SDL_SetRenderDrawColor(renderer, textColor.r, textColor.g, textColor.b, textColor.a);
+        SDL_RenderClear(renderer);
+        
+        SDL_SetRenderDrawColor(renderer, textColor.r, textColor.g, textColor.b, textColor.a);
         
         TTF_SetTextColor(text, textColor.r, textColor.g, textColor.b, textColor.a);
-		TTF_DrawRendererText(text, 0, 0);
+        TTF_DrawRendererText(text, 0, 0);
         SDL_FRect caret = { .x = caretX, .y = caretY, .w = caretW, .h = caretH };
-		SDL_RenderFillRect(renderer, &caret);
-		SDL_RenderRect(renderer, &caret);
-		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderFillRect(renderer, &caret);
+        SDL_RenderRect(renderer, &caret);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         
         
-		SDL_RenderPresent(renderer);
-		
-	}
+        SDL_RenderPresent(renderer);
+        
+    }
     
-	TTF_CloseFont(font);
-	SDL_DestroyRenderer(renderer);
-	SDL_DestroyWindow(window);
-	SDL_Quit();
+    //TTF_CloseFont(font);
+    //SDL_DestroyRenderer(renderer);
+    //SDL_DestroyWindow(window);
+    //SDL_Quit();
     
-	return 0;
+    return 0;
 }

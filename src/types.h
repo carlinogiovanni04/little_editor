@@ -24,9 +24,6 @@ typedef struct{
     u8 r,g,b,a;
 } Color;
 
-
-#define EXCEPTION(m) MessageBoxA(0, (m), "Exception Thrown!", MB_ICONERROR|MB_OK); __debugbreak(); PostQuitMessage(0xff)
-#define ASSERT(c) if(!c) { MessageBoxA(0, (c), "Exception Thrown!", MB_ICONERROR|MB_OK); __debugbreak(); PostQuitMessage(0xff);}
 #define ISASCII(c)  ((c & ~0x7F) == 0)
 
 
