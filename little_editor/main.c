@@ -1,0 +1,116 @@
+#include <Windows.h>
+#include <SDL3\SDL.h>
+#include <SDL3_ttf\SDL_ttf.h>
+
+#define EXCEPTION(m) MessageBoxA(0, (m), "Exception Thrown!", MB_ICONERROR|MB_OK); __debugbreak(); PostQuitMessage(0xff)
+#define ASSERT(c) if(!c) { MessageBoxA(0, (c), "Exception Thrown!", MB_ICONERROR|MB_OK); __debugbreak(); PostQuitMessage(0xff);}
+#define ISASCII(c)  ((c & ~0x7F) == 0)
+
+typedef			 __int8  i8;
+typedef			 __int16 i16;
+typedef			 __int32 i32;
+typedef			 __int64 i64;
+typedef unsigned __int8  u8;
+typedef unsigned __int16 u16;
+typedef unsigned __int32 u32;
+typedef unsigned __int64 u64;
+
+typedef float  f32;
+typedef double f64;
+
+typedef i32 b32;
+#define true 1
+#define false 0
+
+typedef struct{
+	u8 *data;
+	u64 size;
+} String8;
+
+String8 *string8_create(const char* cString)
+{
+	//ASSERT(cString);
+
+	u64 len = strlen(cString) + 1;
+
+	String8 *result = (String8 *)VirtualAlloc(NULL, sizeof(String8), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	//ASSERT(result);
+	
+	result->data = VirtualAlloc(NULL, len, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	strncpy_s(result->data, len, cString, _TRUNCATE);
+	result->size = len;
+
+	return result;
+}
+String8 *string8_join_char(String8 *first, u8 second)
+{
+	//ASSERT(cString);
+
+	String8 *result = (String8 *)VirtualAlloc(NULL, sizeof(String8), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	//ASSERT(result);
+	u64 finalSize = first->size + 2;
+	result->data = VirtualAlloc(result->data, finalSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	strncpy_s(result->data, first->size, first->data, _TRUNCATE);
+	strcat_s(result->data, finalSize, &second);
+	result->size = finalSize;
+
+	return result;
+}
+
+int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
+				   LPSTR lpCmdLine, int nCmdShow)
+{
+	SDL_Init(SDL_INIT_VIDEO);
+	TTF_Init();
+
+	String8 *buf = string8_create("");
+
+	// NOTE(Giovanni): Need to handle failure on most of these..
+	SDL_Window *window = SDL_CreateWindow("little editor", 1280, 720, 0);
+	SDL_Renderer *renderer = SDL_CreateRenderer(window, "");
+	TTF_Font  *font = TTF_OpenFont("../data/Iosevka.ttf", 32.0f);
+	TTF_TextEngine *engine = TTF_CreateRendererTextEngine(renderer);
+	TTF_Text *text = TTF_CreateText(engine, font, buf->data, buf->size);
+
+	if (!text || !engine || !font || !renderer || !window)
+	{
+		OutputDebugStringA("Uuuh, something happened, error code: ");
+		OutputDebugStringA(SDL_GetError());
+		OutputDebugStringA("\n");
+		__debugbreak();
+	}
+
+	static b32 running = true;
+	while (running)
+	{
+		SDL_Event event;
+		SDL_PollEvent(&event);
+
+		switch (event.type)
+		{
+		case SDL_EVENT_QUIT:
+			running = false;
+		case SDL_EVENT_KEY_DOWN:
+			if (event.key.scancode == SDL_SCANCODE_ESCAPE)
+			{
+				running = false;
+			}
+			else if (ISASCII(event.key.key))
+			{
+				u8 insert = (u8)event.key.key;
+				buf = string8_join_char(buf, insert);
+				text = TTF_CreateText(engine, font, buf->data, buf->size);
+			}
+		}
+
+		SDL_RenderClear(renderer);
+
+		SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+		TTF_DrawRendererText(text, 100, 100);
+		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+
+		SDL_RenderPresent(renderer);
+	}
+
+	return 0;
+}
