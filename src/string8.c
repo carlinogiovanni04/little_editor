@@ -33,6 +33,19 @@ String8 *string8_join_char(String8 *first, u8 second)
 	return result;
 }
 
+String8 *string8_join_string8(String8 *first, String8* second)
+{
+    String8 *result = (String8 *)VirtualAlloc(NULL, sizeof(String8), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	//ASSERT(result);
+	u64 finalSize = first->size + second->size;
+	result->data = VirtualAlloc(result->data, finalSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	strncpy_s(result->data, first->size, first->data, _TRUNCATE);
+	strcat_s(result->data, finalSize, second->data);
+	result->size = finalSize;
+    
+	return result;
+}
+
 String8 *string8_delete_last(String8 *str)
 {
 	//ASSERT(cString);

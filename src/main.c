@@ -2,18 +2,10 @@
 #include "string8.h"
 #include "textfont.h"
 #include "arena.h"
+#include <stdio.h> // TEMP
 
 #include <Windows.h>
 #include <SDL3\SDL.h>
-
-
-typedef struct
-{
-    String8 *buffer; // The text inserted by the user, "" by default.
-    u64 lines;       // Number of lines in the buf (\n on linux AND Win32) - TODO \r\n
-    TextFont *font;
-}TextEngine;
-
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                    LPSTR lpCmdLine, int nCmdShow)
@@ -35,7 +27,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     
     //TTF_Font  *font = TTF_OpenFont("data/Iosevka.ttf", fontSize);
     TTF_TextEngine *engine = TTF_CreateRendererTextEngine(renderer);
-    TTF_Text *text = TTF_CreateText(engine, font->obj, buf->data, buf->size);
+    TTF_Text *text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
     //if (!text || !engine || !font || !renderer || !window)
     //{
     //OutputDebugStringA("Uuuh, something happened, error code: ");
@@ -46,10 +38,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     
     
     
-    f32 caretX = 0;
-    f32 caretY = 0;
-    f32 caretH = (f32)TTF_GetFontHeight(font->obj);
-    f32 caretW = 16.0f;
     
     i32 lines = 0;
     
@@ -65,13 +53,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
         {
             
             
-            case SDL_EVENT_QUIT:
-            running = false;
-            break;
-            case SDL_EVENT_KEY_UP:
-            if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
-                shiftDown = false;
-            break;
+            case SDL_EVENT_QUIT: {
+                running = false;   
+            }break;
+            
+            case SDL_EVENT_KEY_UP:{
+                if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
+                    shiftDown = false;
+            } break;
             case SDL_EVENT_TEXT_INPUT:
             {
                 u8 insert = (u8)event.text.text[0];
@@ -80,83 +69,104 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                     event.key.key -= 32;
                 }
                 
-                caretX += caretW;
                 buf = string8_join_char(buf, insert);
-                text = TTF_CreateText(engine, font->obj, buf->data, buf->size);
-            }
+                text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
+            } break;
+            
             case SDL_EVENT_KEY_DOWN:
-            if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
-            // CAPS LOCK / SHIFT HANDLING
-            if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
             {
-                shiftDown = true;
-            }
-            else if (event.key.scancode == SDL_SCANCODE_CAPSLOCK)
-            {
-                shiftDown = !shiftDown;
-            }
-            //
-            else if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
-            {
-                if (buf->size > 1)
+                if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
+                // CAPS LOCK / SHIFT HANDLING
+                if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
                 {
-                    if (buf->data[buf->size - 2] == '\n')
-                    {
-                        caretY -= caretH;
-                        
-                        i64 i = 0;
-                        while (ISASCII(buf->data[i]) && buf->data[i] != '\n')
-                            i++;
-                        caretX = caretW * i;
-                        
-                    }
-                    else{
-                        caretX -= caretW;
-                        
-                    }
-                    
+                    shiftDown = true;
                 }
-                buf = string8_delete_last(buf);
-                text = TTF_CreateText(engine, font->obj, buf->data, buf->size);
+                else if (event.key.scancode == SDL_SCANCODE_CAPSLOCK)
+                {
+                    shiftDown = !shiftDown;
+                }
+                //
+                else if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
+                {
+                    buf = string8_delete_last(buf);
+                    text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
+                }
+                else if (event.key.scancode == SDL_SCANCODE_TAB)
+                {
+                    String8 insert = {"    ", 4};
+                    buf = string8_join_string8(buf, &insert);
+                    text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
+                    //lines += 1;
+                }
+                else if (event.key.scancode == SDL_SCANCODE_RETURN)
+                {
+                    u8 insert = '\n';
+                    buf = string8_join_char(buf, insert);
+                    text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
+                    lines += 1;
+                }
+                
+                // COLOR CHANGING
+                else if(event.key.scancode == SDL_SCANCODE_F1)
+                {
+                    textColor.r = 255;
+                    textColor.g = 0;
+                    textColor.b = 0;
+                    textColor.a = 255;
+                }
+                else if(event.key.scancode == SDL_SCANCODE_F2)
+                {
+                    textColor.r = 0;
+                    textColor.g = 255;
+                    textColor.b = 0;
+                    textColor.a = 255;
+                }
+                else if(event.key.scancode == SDL_SCANCODE_F3)
+                {
+                    textColor.r = 0;
+                    textColor.g = 0;
+                    textColor.b = 255;
+                    textColor.a = 255;
+                }
+                else if(event.key.scancode == SDL_SCANCODE_F4)
+                {
+                    textColor.r = textColor.g = textColor.b = textColor.a = 255;
+                }
+                
+                if(event.key.scancode == SDL_SCANCODE_F10)
+                {
+                    FILE *file;
+                    fopen_s(&file, "text.txt", "wb");
+                    if(file)
+                    {
+                        fwrite(buf->data, buf->size - 1, 1, file); 
+                        fclose(file);
+                    }
+                    //fclose(file);
+                }
+                if(event.key.scancode == SDL_SCANCODE_F11)
+                {
+                    FILE *file;
+                    fopen_s(&file, "text.txt", "rb");
+                    if(file)
+                    {
+                        strncpy_s(buf->data, 1, "", _TRUNCATE);
+                        //fwrite(buf->data, buf->size - 1, 1, file); 
+                        fseek(file, 0, SEEK_END); // seek to end of file
+                        buf->size = ftell(file) + 1; // get current file pointer
+                        fseek(file, 0, SEEK_SET); // seek back to beginning of file
+                        
+                        fread(buf->data, buf->size, 1, file);
+                        fclose(file);
+                    }
+                    text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
+                    //fclose(file);
+                }
+                
+                
+                break;
             }
-            else if (event.key.scancode == SDL_SCANCODE_RETURN)
-            {
-                caretY += caretH;
-                caretX = 0;
-                u8 insert = '\n';
-                buf = string8_join_char(buf, insert);
-                text = TTF_CreateText(engine, font->obj, buf->data, buf->size);
-                lines += 1;
-            }
-            
-            // COLOR CHANGING
-            else if(event.key.scancode == SDL_SCANCODE_F1)
-            {
-                textColor.r = 255;
-                textColor.g = 0;
-                textColor.b = 0;
-                textColor.a = 255;
-            }
-            else if(event.key.scancode == SDL_SCANCODE_F2)
-            {
-                textColor.r = 0;
-                textColor.g = 255;
-                textColor.b = 0;
-                textColor.a = 255;
-            }
-            else if(event.key.scancode == SDL_SCANCODE_F3)
-            {
-                textColor.r = 0;
-                textColor.g = 0;
-                textColor.b = 255;
-                textColor.a = 255;
-            }
-            
-            
-            
-            break;
         }
-        
         
         SDL_RenderClear(renderer);
         
@@ -164,9 +174,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
         
         TTF_SetTextColor(text, textColor.r, textColor.g, textColor.b, textColor.a);
         TTF_DrawRendererText(text, 0, 0);
-        SDL_FRect caret = { .x = caretX, .y = caretY, .w = caretW, .h = caretH };
-        SDL_RenderFillRect(renderer, &caret);
-        SDL_RenderRect(renderer, &caret);
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         
         
