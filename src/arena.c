@@ -31,5 +31,5 @@ void arena_pop(Arena *arena, u64 size)
 }
 void arena_destroy(Arena *arena)
 {
-    VirtualFree(NULL, arena->capacity, MEM_DECOMMIT);
+    VirtualFree(arena, 0, MEM_RELEASE);
 }

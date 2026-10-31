@@ -2,7 +2,8 @@
 #include "string8.h"
 #include "textfont.h"
 #include "arena.h"
-#include <stdio.h> // TEMP
+#include <stdio.h> // I hate it.
+#include <ctype.h> // hate this too, yeah...
 
 #include <Windows.h>
 #include <SDL3\SDL.h>
@@ -16,7 +17,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     TTF_Init();
     
     Color textColor = {255,255,255,255};
-    String8 *buf = string8_create("");
+    String8 *buf = string8_create(arena, "");
     
     // NOTE(Giovanni): Need to handle failure on most of these..
     SDL_Window *window = SDL_CreateWindow("little editor", 1280, 720, 0);
@@ -43,6 +44,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     
     static b32 running = true;
     b32 shiftDown = false;
+    b32 ctrlDown = false;
     while (running)
     {
         SDL_Event event;
@@ -69,18 +71,23 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                     event.key.key -= 32;
                 }
                 
-                buf = string8_join_char(buf, insert);
+                buf = string8_join_char(arena, buf, insert);
                 text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
             } break;
             
             case SDL_EVENT_KEY_DOWN:
             {
                 if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
-                // CAPS LOCK / SHIFT HANDLING
+                // CTRL / CAPS LOCK / SHIFT HANDLING
                 if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
                 {
                     shiftDown = true;
                 }
+                if (event.key.scancode == SDL_SCANCODE_LCTRL)
+                {
+                    ctrlDown = true;
+                }
+                
                 else if (event.key.scancode == SDL_SCANCODE_CAPSLOCK)
                 {
                     shiftDown = !shiftDown;
@@ -88,20 +95,36 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                 //
                 else if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
                 {
-                    buf = string8_delete_last(buf);
+                    
+                    if(buf->size == 0) break;
+                    if(ctrlDown)
+                    {
+                        // NOTE(Giovanni): stupidly simple for now
+                        // Just delete 5 characters
+                        //
+                        for(u64 i = 0; i <= buf->size && i < 5; ++i)
+                        {
+                            buf = string8_delete_last(arena, buf);
+                        }
+                        
+                    }
+                    else{
+                        
+                        buf = string8_delete_last(arena, buf);
+                    }
                     text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
                 }
                 else if (event.key.scancode == SDL_SCANCODE_TAB)
                 {
                     String8 insert = {"    ", 4};
-                    buf = string8_join_string8(buf, &insert);
+                    buf = string8_join_string8(arena, buf, &insert);
                     text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
                     //lines += 1;
                 }
                 else if (event.key.scancode == SDL_SCANCODE_RETURN)
                 {
                     u8 insert = '\n';
-                    buf = string8_join_char(buf, insert);
+                    buf = string8_join_char(arena, buf, insert);
                     text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
                     lines += 1;
                 }
@@ -162,6 +185,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                     text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
                     //fclose(file);
                 }
+                
                 
                 
                 break;
