@@ -1,3 +1,0 @@
-CompileFlags:
-  Add:
-    - "-Id:/libraries/include"
