@@ -62,6 +62,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
             case SDL_EVENT_KEY_UP:{
                 if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
                     shiftDown = false;
+                if (event.key.scancode == SDL_SCANCODE_LCTRL || event.key.scancode == SDL_SCANCODE_RCTRL)
+                    ctrlDown = false;
             } break;
             case SDL_EVENT_TEXT_INPUT:
             {
@@ -83,17 +85,17 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                 {
                     shiftDown = true;
                 }
-                if (event.key.scancode == SDL_SCANCODE_LCTRL)
-                {
-                    ctrlDown = true;
-                }
-                
                 else if (event.key.scancode == SDL_SCANCODE_CAPSLOCK)
                 {
                     shiftDown = !shiftDown;
                 }
+                if (event.key.scancode == SDL_SCANCODE_LCTRL || event.key.scancode == SDL_SCANCODE_RCTRL)
+                {
+                    ctrlDown = true;
+                }
+                
                 //
-                else if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
+                if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
                 {
                     
                     if(buf->size == 0) break;
