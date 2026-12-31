@@ -26,6 +26,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
     
     TextFont *font = text_font_init(arena, "data/Iosevka.ttf", 32.0f);
     
+    
     //TTF_Font  *font = TTF_OpenFont("data/Iosevka.ttf", fontSize);
     TTF_TextEngine *engine = TTF_CreateRendererTextEngine(renderer);
     TTF_Text *text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);

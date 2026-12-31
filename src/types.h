@@ -26,5 +26,20 @@ typedef struct{
 
 #define ISASCII(c)  ((c & ~0x7F) == 0)
 
+#ifdef _WIN32
+#include <Windows.h>
+#define DEBUG_BREAK() DebugBreak()
+#define THROW_EXCEPTION(msg)                                            \
+    do {                                                                \
+    MessageBox(NULL, (msg), "Fatal Error", MB_OK | MB_ICONERROR);       \
+    DEBUG_BREAK();                                                      \
+    PostQuitMessage(0xFF);                                              \
+    }while(0)
+#else
+#include <unistd.h>
+#define THROW_EXCEPTION(msg) perror(msg)
+#define DEBUG_BREAK (void(0))
+#endif
+
 
 #endif //TYPES_H

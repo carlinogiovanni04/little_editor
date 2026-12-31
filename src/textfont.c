@@ -7,10 +7,12 @@ TextFont *text_font_init(Arena *arena, const char* fontPath, f32 fontSize){
     TextFont *result = arena_push(arena, sizeof(TextFont));
     result->path = arena_push(arena, strlen(fontPath) + 1);
     strncpy_s((char*)result->path, strlen(fontPath) + 1, (char*)fontPath, _TRUNCATE);
+
     result->size = fontSize;
     result->obj = TTF_OpenFont(result->path, result->size);
     
-    if(!result->obj)
-        MessageBoxA(NULL, SDL_GetError(), "", MB_OK | MB_ICONERROR);
+    if(!result->obj){
+        THROW_EXCEPTION("Font not found");
+    }
     return result;
 }
