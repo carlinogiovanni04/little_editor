@@ -1,16 +1,16 @@
 #include "textfont.h"
-#include  "arena.h"
-#include <Windows.h>
+#include "arena.h"
+#include <string.h>
 
 TextFont *text_font_init(Arena *arena, const char* fontPath, f32 fontSize){
-    u64 size = sizeof(TextFont);
     TextFont *result = arena_push(arena, sizeof(TextFont));
-    result->path = arena_push(arena, strlen(fontPath) + 1);
-    strncpy_s((char*)result->path, strlen(fontPath) + 1, (char*)fontPath, _TRUNCATE);
+    u64 len = strlen(fontPath);
+    result->path = arena_push(arena, len + 1);
+    memcpy((void *)result->path, fontPath, len + 1);
 
     result->size = fontSize;
     result->obj = TTF_OpenFont(result->path, result->size);
-    
+
     if(!result->obj){
         THROW_EXCEPTION("Font not found");
     }

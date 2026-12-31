@@ -13,6 +13,8 @@ typedef struct{
 Arena *arena_init(u64 size);
 void *arena_push(Arena *arena, u64 size);
 void arena_pop(Arena *arena, u64 size);
+void arena_pop_to(Arena *arena, u64 pos);
 void arena_destroy(Arena *arena);
+void *arena_realloc(Arena *arena, void *old_ptr, u64 new_size, u64 old_size);
 
 #endif //ARENA_H

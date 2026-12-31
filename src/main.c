@@ -1,217 +1,223 @@
+#define SDL_MAIN_HANDLED
+
 #include "types.h"
 #include "string8.h"
 #include "textfont.h"
+#include "caret.h"
+#include "textbuffer.h"
 #include "arena.h"
-#include <stdio.h> // I hate it.
-#include <ctype.h> // hate this too, yeah...
+#include "theme.h"
+#include "fileio.h"
 
-#include <Windows.h>
-#include <SDL3\SDL.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include <SDL3_ttf/SDL_ttf.h>
+#include <stdio.h>
 
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
-                   LPSTR lpCmdLine, int nCmdShow)
+static b32 find_data_file(const char *name, char *out, size_t cap)
 {
-    Arena *arena = arena_init(1024 * 1024 * 1024);
-    
+    const char *base = SDL_GetBasePath();
+    const char *base_str = base ? base : "";
+
+    char candidates[4][1024];
+    int count = 0;
+    SDL_snprintf(candidates[count++], sizeof(candidates[0]), "%s../data/%s", base_str, name);
+    SDL_snprintf(candidates[count++], sizeof(candidates[0]), "data/%s", name);
+    SDL_snprintf(candidates[count++], sizeof(candidates[0]), "%sdata/%s", base_str, name);
+    SDL_snprintf(candidates[count++], sizeof(candidates[0]), "%s%s", base_str, name);
+
+    b32 found = false;
+    for (int i = 0; i < count; ++i) {
+        SDL_IOStream *io = SDL_IOFromFile(candidates[i], "rb");
+        if (io) {
+            SDL_CloseIO(io);
+            SDL_snprintf(out, cap, "%s", candidates[i]);
+            found = true;
+            break;
+        }
+    }
+
+    return found;
+}
+
+int main(int argc, char **argv)
+{
+    SDL_SetMainReady();
     SDL_Init(SDL_INIT_VIDEO);
     TTF_Init();
-    
-    Color textColor = {255,255,255,255};
-    String8 *buf = string8_create(arena, "");
-    
-    // NOTE(Giovanni): Need to handle failure on most of these..
+
+    Arena *arena = arena_init(1024ULL * 1024ULL * 1024ULL);
+
+    Theme theme;
+    char path[1024];
+    if (find_data_file("theme.init", path, sizeof(path))) {
+        theme_load(&theme, path);
+    } else {
+        theme_init_default(&theme);
+    }
+
+    char font_path[1024];
+    if (!find_data_file("Iosevka.ttf", font_path, sizeof(font_path))) {
+        SDL_snprintf(font_path, sizeof(font_path), "%s", "../data/Iosevka.ttf");
+    }
+
     SDL_Window *window = SDL_CreateWindow("little editor", 1280, 720, 0);
-    SDL_Renderer *renderer = SDL_CreateRenderer(window, "");
+    SDL_Renderer *renderer = SDL_CreateRenderer(window, NULL);
     SDL_SetRenderVSync(renderer, true);
-    
-    TextFont *font = text_font_init(arena, "data/Iosevka.ttf", 32.0f);
-    
-    
-    //TTF_Font  *font = TTF_OpenFont("data/Iosevka.ttf", fontSize);
+
+    TextFont *font = text_font_init(arena, font_path, 32.0f);
     TTF_TextEngine *engine = TTF_CreateRendererTextEngine(renderer);
-    TTF_Text *text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
-    //if (!text || !engine || !font || !renderer || !window)
-    //{
-    //OutputDebugStringA("Uuuh, something happened, error code: ");
-    //OutputDebugStringA(SDL_GetError());
-    //OutputDebugStringA("\n");
-    //__debugbreak();
-    //}
-    
-    
-    
-    
-    i32 lines = 0;
-    
+
+    TextBuffer *buf = text_buffer_create(arena);
+    FileState file_state;
+    file_state_init(&file_state, buf);
+    if (argc > 1) {
+        file_open_path(&file_state, argv[1]);
+    }
+
+    TTF_Text *text = TTF_CreateText(engine, font->obj, "", 0);
+
+    Caret caret = {
+        .last_activity_ms = SDL_GetTicks(),
+        .blink_period_ms = 900,
+        .type = CARET_TYPE_BLOCK,
+        .animated = true
+    };
+
     static b32 running = true;
     b32 shiftDown = false;
     b32 ctrlDown = false;
+
+    SDL_StartTextInput(window);
+
+    u64 last_frame_ms = SDL_GetTicks();
+
     while (running)
     {
         SDL_Event event;
-        SDL_PollEvent(&event);
-        SDL_StartTextInput(window);
-        
-        switch (event.type)
+        while (SDL_PollEvent(&event))
         {
-            
-            
-            case SDL_EVENT_QUIT: {
-                running = false;   
-            }break;
-            
-            case SDL_EVENT_KEY_UP:{
+            switch (event.type)
+            {
+            case SDL_EVENT_QUIT:
+                running = false;
+                break;
+
+            case SDL_EVENT_KEY_UP:
                 if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
                     shiftDown = false;
                 if (event.key.scancode == SDL_SCANCODE_LCTRL || event.key.scancode == SDL_SCANCODE_RCTRL)
                     ctrlDown = false;
-            } break;
+                break;
+
             case SDL_EVENT_TEXT_INPUT:
-            {
-                u8 insert = (u8)event.text.text[0];
-                if (shiftDown)
-                {
-                    event.key.key -= 32;
+                if (event.text.text && event.text.text[0] != '\0') {
+                    text_buffer_insert_num_chars(buf, event.text.text[0], 1);
+                    caret_notify_activity(&caret);
                 }
-                
-                buf = string8_join_char(arena, buf, insert);
-                text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
-            } break;
-            
+                break;
+
             case SDL_EVENT_KEY_DOWN:
-            {
-                if (event.key.scancode == SDL_SCANCODE_ESCAPE) { running = false; }
-                // CTRL / CAPS LOCK / SHIFT HANDLING
                 if (event.key.scancode == SDL_SCANCODE_LSHIFT || event.key.scancode == SDL_SCANCODE_RSHIFT)
-                {
                     shiftDown = true;
-                }
                 else if (event.key.scancode == SDL_SCANCODE_CAPSLOCK)
-                {
                     shiftDown = !shiftDown;
-                }
                 if (event.key.scancode == SDL_SCANCODE_LCTRL || event.key.scancode == SDL_SCANCODE_RCTRL)
-                {
                     ctrlDown = true;
-                }
-                
-                //
-                if (event.key.scancode == SDL_SCANCODE_BACKSPACE)
-                {
-                    
-                    if(buf->size == 0) break;
-                    if(ctrlDown)
-                    {
-                        // NOTE(Giovanni): stupidly simple for now
-                        // Just delete 5 characters
-                        //
-                        for(u64 i = 0; i <= buf->size && i < 5; ++i)
-                        {
-                            buf = string8_delete_last(arena, buf);
-                        }
-                        
+
+                if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
+                    running = false;
+                } else if (ctrlDown && event.key.scancode == SDL_SCANCODE_S) {
+                    if (shiftDown) {
+                        file_save_dialog(&file_state, window);
+                    } else {
+                        file_save(&file_state, window);
                     }
-                    else{
-                        
-                        buf = string8_delete_last(arena, buf);
+                } else if (ctrlDown && event.key.scancode == SDL_SCANCODE_O) {
+                    file_open_dialog(&file_state, window);
+                } else if (event.key.scancode == SDL_SCANCODE_BACKSPACE) {
+                    if (ctrlDown && shiftDown) {
+                        text_buffer_delete_line(buf, buf->current);
+                    } else {
+                        text_buffer_backspace(buf, ctrlDown ? 5 : 1);
                     }
-                    text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
+                    caret_notify_activity(&caret);
+                } else if (event.key.scancode == SDL_SCANCODE_K && ctrlDown && shiftDown) {
+                    text_buffer_delete_line(buf, buf->current);
+                    caret_notify_activity(&caret);
+                } else if (event.key.scancode == SDL_SCANCODE_TAB) {
+                    text_buffer_insert_num_chars(buf, ' ', TEXT_BUFFER_INDENT_SIZE);
+                    caret_notify_activity(&caret);
+                } else if (event.key.scancode == SDL_SCANCODE_RETURN) {
+                    text_buffer_new_line_at_cursor(buf);
+                    caret_notify_activity(&caret);
+                } else if (event.key.scancode == SDL_SCANCODE_LEFT) {
+                    text_buffer_move_cursor(buf, 0, -1);
+                    caret_notify_activity(&caret);
+                } else if (event.key.scancode == SDL_SCANCODE_RIGHT) {
+                    text_buffer_move_cursor(buf, 0, 1);
+                    caret_notify_activity(&caret);
+                } else if (event.key.scancode == SDL_SCANCODE_UP) {
+                    text_buffer_move_cursor(buf, -1, 0);
+                    caret_notify_activity(&caret);
+                } else if (event.key.scancode == SDL_SCANCODE_DOWN) {
+                    text_buffer_move_cursor(buf, 1, 0);
+                    caret_notify_activity(&caret);
                 }
-                else if (event.key.scancode == SDL_SCANCODE_TAB)
-                {
-                    String8 insert = {"    ", 4};
-                    buf = string8_join_string8(arena, buf, &insert);
-                    text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
-                    //lines += 1;
-                }
-                else if (event.key.scancode == SDL_SCANCODE_RETURN)
-                {
-                    u8 insert = '\n';
-                    buf = string8_join_char(arena, buf, insert);
-                    text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
-                    lines += 1;
-                }
-                
-                // COLOR CHANGING
-                else if(event.key.scancode == SDL_SCANCODE_F1)
-                {
-                    textColor.r = 255;
-                    textColor.g = 0;
-                    textColor.b = 0;
-                    textColor.a = 255;
-                }
-                else if(event.key.scancode == SDL_SCANCODE_F2)
-                {
-                    textColor.r = 0;
-                    textColor.g = 255;
-                    textColor.b = 0;
-                    textColor.a = 255;
-                }
-                else if(event.key.scancode == SDL_SCANCODE_F3)
-                {
-                    textColor.r = 0;
-                    textColor.g = 0;
-                    textColor.b = 255;
-                    textColor.a = 255;
-                }
-                else if(event.key.scancode == SDL_SCANCODE_F4)
-                {
-                    textColor.r = textColor.g = textColor.b = textColor.a = 255;
-                }
-                
-                if(event.key.scancode == SDL_SCANCODE_F10)
-                {
-                    FILE *file;
-                    fopen_s(&file, "text.txt", "wb");
-                    if(file)
-                    {
-                        fwrite(buf->data, buf->size - 1, 1, file); 
-                        fclose(file);
-                    }
-                    //fclose(file);
-                }
-                if(event.key.scancode == SDL_SCANCODE_F11)
-                {
-                    FILE *file;
-                    fopen_s(&file, "text.txt", "rb");
-                    if(file)
-                    {
-                        strncpy_s(buf->data, 1, "", _TRUNCATE);
-                        //fwrite(buf->data, buf->size - 1, 1, file); 
-                        fseek(file, 0, SEEK_END); // seek to end of file
-                        buf->size = ftell(file) + 1; // get current file pointer
-                        fseek(file, 0, SEEK_SET); // seek back to beginning of file
-                        
-                        fread(buf->data, buf->size, 1, file);
-                        fclose(file);
-                    }
-                    text = TTF_CreateText(engine, font->obj, (const char*)buf->data, buf->size);
-                    //fclose(file);
-                }
-                
-                
-                
                 break;
             }
         }
+
+        file_state_update(&file_state);
+
+        u64 mark = arena->pos;
+        String8 *frame_text = text_buffer_to_string(buf);
+        if (frame_text) {
+            TTF_SetTextString(text, (const char *)frame_text->data, frame_text->size);
+        }
         
+        TTF_SetTextColor(text, theme.text.r, theme.text.g, theme.text.b, theme.text.a);
+
+        SDL_SetRenderDrawColor(renderer, theme.background.r, theme.background.g, theme.background.b, theme.background.a);
         SDL_RenderClear(renderer);
-        
-        SDL_SetRenderDrawColor(renderer, textColor.r, textColor.g, textColor.b, textColor.a);
-        
-        TTF_SetTextColor(text, textColor.r, textColor.g, textColor.b, textColor.a);
-        TTF_DrawRendererText(text, 0, 0);
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        
-        
+
+        TTF_DrawRendererText(text, 0.0f, 0.0f);
+
+        arena_pop_to(arena, mark);
+
+        u64 now_ms = SDL_GetTicks();
+        f32 dt_ms = (f32)(now_ms - last_frame_ms);
+        last_frame_ms = now_ms;
+
+        SDL_FRect target_rect;
+        caret_compute_rect(buf, font->obj, 0.0f, 0.0f, caret.width, &target_rect);
+        caret_update(&caret, &target_rect, dt_ms);
+
+        SDL_FRect caret_rect;
+        SDL_FRect smear_rect;
+        b32 has_smear = false;
+        caret_get_rects(&caret, &caret_rect, &smear_rect, &has_smear);
+        u8 alpha = caret_alpha(&caret);
+
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        if (has_smear) {
+            SDL_SetRenderDrawColor(renderer, theme.caret.r, theme.caret.g, theme.caret.b, (u8)(alpha * 0.35f));
+            SDL_RenderFillRect(renderer, &smear_rect);
+        }
+
+        SDL_SetRenderDrawColor(renderer, theme.caret.r, theme.caret.g, theme.caret.b, alpha);
+        SDL_RenderFillRect(renderer, &caret_rect);
+
         SDL_RenderPresent(renderer);
-        
     }
-    
-    //TTF_CloseFont(font);
-    //SDL_DestroyRenderer(renderer);
-    //SDL_DestroyWindow(window);
-    //SDL_Quit();
-    
+
+    TTF_DestroyText(text);
+    TTF_DestroyRendererTextEngine(engine);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    TTF_Quit();
+    SDL_Quit();
+    arena_destroy(arena);
+
     return 0;
 }

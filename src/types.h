@@ -3,14 +3,18 @@
 #ifndef TYPES_H
 #define TYPES_H
 
-typedef			 __int8  i8;
-typedef			 __int16 i16;
-typedef			 __int32 i32;
-typedef			 __int64 i64;
-typedef unsigned __int8  u8;
-typedef unsigned __int16 u16;
-typedef unsigned __int32 u32;
-typedef unsigned __int64 u64;
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+
+typedef int8_t   i8;
+typedef int16_t  i16;
+typedef int32_t  i32;
+typedef int64_t  i64;
+typedef uint8_t  u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef uint64_t u64;
 
 typedef float  f32;
 typedef double f64;
@@ -27,19 +31,17 @@ typedef struct{
 #define ISASCII(c)  ((c & ~0x7F) == 0)
 
 #ifdef _WIN32
-#include <Windows.h>
-#define DEBUG_BREAK() DebugBreak()
+#define DEBUG_BREAK() __debugbreak()
+#else
+#define DEBUG_BREAK() ((void)0)
+#endif
+
 #define THROW_EXCEPTION(msg)                                            \
     do {                                                                \
-    MessageBox(NULL, (msg), "Fatal Error", MB_OK | MB_ICONERROR);       \
+    fprintf(stderr, "%s\n", (msg));                                     \
     DEBUG_BREAK();                                                      \
-    PostQuitMessage(0xFF);                                              \
+    abort();                                                            \
     }while(0)
-#else
-#include <unistd.h>
-#define THROW_EXCEPTION(msg) perror(msg)
-#define DEBUG_BREAK (void(0))
-#endif
 
 
 #endif //TYPES_H

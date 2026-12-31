@@ -3,7 +3,7 @@
 #ifndef TEXTFONT_H
 #define TEXTFONT_H
 
-#include <SDL3_ttf\SDL_ttf.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include "arena.h"
 #include "types.h"
 #include "string8.h"
