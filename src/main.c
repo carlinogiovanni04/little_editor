@@ -231,6 +231,20 @@ int main(int argc, char **argv)
                     text_buffer_new_line_at_cursor(buf);
                     caret_notify_activity(caret);
                 }
+
+                // This is extremely simple, but I need it!
+                else if (event.key.scancode == SDL_SCANCODE_LEFT && ctrlDown)
+                {
+                    text_buffer_move_cursor(buf, 0, -5);
+                    caret_notify_activity(caret);
+                }
+                else if (event.key.scancode == SDL_SCANCODE_RIGHT && ctrlDown)
+                {
+                    text_buffer_move_cursor(buf, 0, 5);
+                    caret_notify_activity(caret);
+                }
+                //
+                
                 else if (event.key.scancode == SDL_SCANCODE_LEFT)
                 {
                     text_buffer_move_cursor(buf, 0, -1);
@@ -241,6 +255,7 @@ int main(int argc, char **argv)
                     text_buffer_move_cursor(buf, 0, 1);
                     caret_notify_activity(caret);
                 }
+                
                 else if (event.key.scancode == SDL_SCANCODE_UP)
                 {
                     text_buffer_move_cursor(buf, -1, 0);
