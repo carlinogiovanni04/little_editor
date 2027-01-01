@@ -16,6 +16,62 @@
 #include <SDL3_ttf/SDL_ttf.h>
 #include <stdio.h>
 
+typedef struct{
+    UiElement *btn_new_file;
+    UiElement *btn_open_file;
+    UiElement *btn_save_file;
+} EditorUiElements;
+
+static EditorUiElements editor_ui_elements_create(SDL_Window *window, UiContext *context, Theme theme)
+{
+    i32 win_w, win_h;
+    SDL_GetWindowSize(window, &win_w, &win_h);
+
+    int gap = 16;
+    int btn_w = 180;
+    int btn_h = 48;
+    int base_y = win_h - btn_h - 16; // Window bottom margin
+    int cur_x = 16;                  // Left margin
+
+    UiElement *btn_new_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "New",
+                                                     theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
+    cur_x += btn_w + gap;
+    UiElement *btn_open_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "Open",
+                                                      theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
+    cur_x += btn_w + gap;
+    UiElement *btn_save_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "Save",
+                                                      theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
+    cur_x += btn_w + gap;
+
+    return (EditorUiElements){
+        btn_new_file,
+        btn_open_file,
+        btn_save_file,
+    };
+
+}
+
+static void editor_ui_elements_update(SDL_Window *window, EditorUiElements elems, Theme theme)
+{
+    i32 win_w, win_h;
+    SDL_GetWindowSize(window, &win_w, &win_h);
+
+    int gap = 16;
+    int btn_w = 180;
+    int btn_h = 48;
+    int base_y = win_h - btn_h - 16;
+    int cur_x = 16;
+
+    UiElement *btns[3] = { elems.btn_new_file, elems.btn_open_file, elems.btn_save_file };
+    for (int i = 0; i < 3; ++i) {
+        btns[i]->x = cur_x; 
+        btns[i]->y = base_y;
+        btns[i]->width = btn_w;
+        btns[i]->height = btn_h;
+        cur_x += btn_w + gap;
+    }
+    (void)theme;
+}
 
 static b32 find_data_file(const char *name, char *out, size_t cap)
 {
@@ -81,25 +137,7 @@ int main(int argc, char **argv)
     TTF_Text *text = TTF_CreateText(engine, font->obj, "", 0);
     SDL_Event event = {0};
     UiContext *context = ui_context_create(arena, renderer, font);
-    
-    i32 win_w, win_h;
-    SDL_GetWindowSize(window, &win_w, &win_h);
-
-    int gap = 16;
-    int btn_w = 180;
-    int btn_h = 48;
-    int base_y = win_h - btn_h - 16; // Window bottom margin
-    int cur_x = 16;                  // Left margin
-
-    UiElement *btn_new_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "New",
-                                                     theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
-    cur_x += btn_w + gap;
-    UiElement *btn_open_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "Open",
-                                                      theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
-    cur_x += btn_w + gap;
-    UiElement *btn_save_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "Save",
-                                                      theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
-    cur_x += btn_w + gap;
+    EditorUiElements elems = editor_ui_elements_create(window, context, theme);
 
 
 //
@@ -124,6 +162,8 @@ int main(int argc, char **argv)
 
     u64 last_frame_ms = SDL_GetTicks();
 
+    b32 fullscreen = false;
+    
     while (running)
     {
 
@@ -185,6 +225,15 @@ int main(int argc, char **argv)
                     ctrlDown = true;
                 }
 
+                if (event.key.scancode == SDL_SCANCODE_F11)
+                {
+                    fullscreen = !fullscreen;
+                    SDL_SetWindowFullscreen(window, fullscreen);
+                    
+                    editor_ui_elements_update(window, elems, theme);
+                    
+                }
+                
                 if (event.key.scancode == SDL_SCANCODE_ESCAPE)
                 {
                     running = false;
@@ -274,9 +323,9 @@ int main(int argc, char **argv)
         file_state_update(&file_state);
         ui_context_update(context);
         
-        if (btn_new_file->clicked)       text_buffer_set_text(buf, L"", 1);
-        else if (btn_open_file->clicked) file_open_dialog(&file_state, window);
-        else if (btn_save_file->clicked) file_save_dialog(&file_state, window);
+        if (elems.btn_new_file->clicked)       text_buffer_set_text(buf, L"", 1);
+        else if (elems.btn_open_file->clicked) file_open_dialog(&file_state, window);
+        else if (elems.btn_save_file->clicked) file_save_dialog(&file_state, window);
 
         u64 mark = arena->pos;
         text_buffer_draw(buf, text, renderer, theme);        
