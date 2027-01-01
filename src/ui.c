@@ -13,9 +13,9 @@ static b32 mouse_in_rect(i32 x, i32 y, i32 width, i32 height)
            mouse_y >= (f32)y && mouse_y < (f32)(y + height);
 }
 
-UiContext *ui_context_create(Arena *arena, SDL_Renderer *renderer, TextFont *font)
+UiContext *ui_context_create(Arena *arena, PlatformWindow *window)
 {
-    if (!arena) return NULL;
+    if (!arena || !window) return NULL;
 
     UiContext *context = (UiContext *)arena_push(arena, sizeof(UiContext));
     if (!context) return NULL;
@@ -25,8 +25,8 @@ UiContext *ui_context_create(Arena *arena, SDL_Renderer *renderer, TextFont *fon
 
     context->arena = arena;
     context->count = 0;
-    context->renderer = renderer;
-    context->font = font;
+    context->window = window;
+    context->font = window->text->font;
     return context;
 }
 
@@ -72,15 +72,16 @@ UiElement *ui_context_element_get(UiContext *context, i32 id)
 
 static void ui_draw_centered_text(UiContext *context, const UiElement *e)
 {
-    if (!context || !context->renderer) return;
+    if (!context || !context->window) return;
     if (!context->font || !context->font->obj || !e->text || e->text[0] == '\0') return;
+    SDL_Renderer *renderer = context->window->renderer;
 
     size_t len = strlen(e->text);
     SDL_Color col = { e->text_color.r, e->text_color.g, e->text_color.b, e->text_color.a };
     SDL_Surface *surf = TTF_RenderText_Blended(context->font->obj, e->text, len, col);
     if (!surf) return;
 
-    SDL_Texture *tex = SDL_CreateTextureFromSurface(context->renderer, surf);
+    SDL_Texture *tex = SDL_CreateTextureFromSurface(renderer, surf);
     if (tex)
     {
         SDL_FRect dst = {
@@ -89,7 +90,7 @@ static void ui_draw_centered_text(UiContext *context, const UiElement *e)
             (f32)surf->w,
             (f32)surf->h
         };
-        SDL_RenderTexture(context->renderer, tex, NULL, &dst);
+        SDL_RenderTexture(renderer, tex, NULL, &dst);
         SDL_DestroyTexture(tex);
     }
 
@@ -99,7 +100,8 @@ static void ui_draw_centered_text(UiContext *context, const UiElement *e)
 void ui_context_element_draw(UiContext *context, i32 id)
 {
     UiElement *e = ui_context_element_get(context, id);
-    if (!e || !context->renderer) return;
+    if (!e || !context->window) return;
+    SDL_Renderer *renderer = context->window->renderer;
 
     switch (e->type)
     {
@@ -107,8 +109,8 @@ void ui_context_element_draw(UiContext *context, i32 id)
     case UI_ELEMENT_TYPE_BUTTON:
     {
         SDL_FRect r = { (f32)e->x, (f32)e->y, (f32)e->width, (f32)e->height };
-        SDL_SetRenderDrawColor(context->renderer, e->current_color.r, e->current_color.g, e->current_color.b, e->current_color.a);
-        SDL_RenderFillRect(context->renderer, &r);
+        SDL_SetRenderDrawColor(renderer, e->current_color.r, e->current_color.g, e->current_color.b, e->current_color.a);
+        SDL_RenderFillRect(renderer, &r);
         ui_draw_centered_text(context, e);
     } break;
     default:
@@ -126,9 +128,10 @@ void ui_context_begin_frame(UiContext *context)
     }
 }
 
-void ui_context_handle_event(UiContext *context, const SDL_Event *event)
+void ui_context_handle_event(UiContext *context)
 {
-    if (!context || !event) return;
+    if (!context || !context->window) return;
+    const SDL_Event *event = &context->window->event;
 
     switch (event->type)
     {

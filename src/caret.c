@@ -5,7 +5,7 @@
 #include <wchar.h>
 
 
-Caret *caret_init(Arena *arena, SDL_Renderer *renderer, u64 last_activity_ms, u64 blink_period_ms, CaretType type, b32 animated)
+Caret *caret_init(Arena *arena, PlatformWindow *window, u64 last_activity_ms, u64 blink_period_ms, CaretType type, b32 animated)
 {
     if (!arena) return NULL;
 
@@ -13,7 +13,7 @@ Caret *caret_init(Arena *arena, SDL_Renderer *renderer, u64 last_activity_ms, u6
     if (!result) return NULL;
 
     result->arena = arena;
-    result->renderer = renderer;
+    result->window = window;
     result->last_activity_ms = last_activity_ms;
     result->blink_period_ms = (blink_period_ms > 0) ? blink_period_ms : 900;
     result->type = type;
@@ -26,7 +26,7 @@ Caret *caret_init(Arena *arena, SDL_Renderer *renderer, u64 last_activity_ms, u6
 void caret_notify_activity(Caret *caret)
 {
     if (!caret) return;
-    caret->last_activity_ms = SDL_GetTicks();
+    caret->last_activity_ms = platform_get_ticks();
 }
 
 u8 caret_alpha(const Caret *caret)
@@ -34,7 +34,7 @@ u8 caret_alpha(const Caret *caret)
     if (!caret) return 255;
     if (!caret->animated || caret->blink_period_ms == 0) return 255;
 
-    u64 now = SDL_GetTicks();
+    u64 now = platform_get_ticks();
     u64 elapsed = now - caret->last_activity_ms;
 
     if (elapsed < 350) return 255;
@@ -160,7 +160,8 @@ void caret_get_rects(const Caret *caret, SDL_FRect *caret_rect, SDL_FRect *smear
 
 void caret_draw(Caret *caret, Theme *theme)
 {
-    if (!caret || !caret->renderer || !theme) return;
+    if (!caret || !caret->window || !theme) return;
+    SDL_Renderer *renderer = caret->window->renderer;
 
     SDL_FRect caret_rect;
     SDL_FRect smear_rect;
@@ -168,14 +169,14 @@ void caret_draw(Caret *caret, Theme *theme)
     caret_get_rects(caret, &caret_rect, &smear_rect, &has_smear);
     u8 alpha = caret_alpha(caret);
 
-    SDL_SetRenderDrawBlendMode(caret->renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
     if (has_smear)
     {
-        SDL_SetRenderDrawColor(caret->renderer, theme->caret.r, theme->caret.g, theme->caret.b, (u8)(alpha * 0.35f));
-        SDL_RenderFillRect(caret->renderer, &smear_rect);
+        SDL_SetRenderDrawColor(renderer, theme->caret.r, theme->caret.g, theme->caret.b, (u8)(alpha * 0.35f));
+        SDL_RenderFillRect(renderer, &smear_rect);
     }
 
-    SDL_SetRenderDrawColor(caret->renderer, theme->caret.r, theme->caret.g, theme->caret.b, alpha);
-    SDL_RenderFillRect(caret->renderer, &caret_rect);
+    SDL_SetRenderDrawColor(renderer, theme->caret.r, theme->caret.g, theme->caret.b, alpha);
+    SDL_RenderFillRect(renderer, &caret_rect);
 }

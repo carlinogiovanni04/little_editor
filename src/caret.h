@@ -2,6 +2,7 @@
 #define CARET_H
 
 #include "types.h"
+#include "platform.h"
 #include "textfont.h"
 #include "textbuffer.h"
 #include "theme.h"
@@ -17,7 +18,7 @@ typedef enum
 } CaretType;
 
 typedef struct {
-    SDL_Renderer *renderer;
+    PlatformWindow *window;
     Arena *arena;
     f32 alpha;
     u64 last_activity_ms;
@@ -34,7 +35,7 @@ typedef struct {
     CaretType type;
 } Caret;
 
-Caret *caret_init(Arena *arena, SDL_Renderer *renderer, u64 last_activity_ms, u64 blink_period_ms, CaretType type, b32 animated);
+Caret *caret_init(Arena *arena, PlatformWindow *window, u64 last_activity_ms, u64 blink_period_ms, CaretType type, b32 animated);
 void caret_draw(Caret *caret, Theme *theme);
 
 

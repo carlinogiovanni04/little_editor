@@ -52,11 +52,12 @@ static void SDLCALL file_dialog_callback(void *userdata, const char *const *file
     SDL_SetAtomicInt(&state->pending_action, action);
 }
 
-void file_state_init(FileState *state, TextBuffer *buffer)
+void file_state_init(FileState *state, TextBuffer *buffer, PlatformWindow *window)
 {
     if (!state) return;
     memset(state, 0, sizeof(*state));
     state->buffer = buffer;
+    state->window = window;
     state->mutex = SDL_CreateMutex();
     SDL_SetAtomicInt(&state->pending_action, FILE_ACTION_NONE);
 }
@@ -106,7 +107,7 @@ b32 file_save_path(FileState *state, const char *path)
     return ok;
 }
 
-void file_open_dialog(FileState *state, SDL_Window *window)
+void file_open_dialog(FileState *state)
 {
     if (!state || state->dialog_active) return;
 
@@ -119,11 +120,11 @@ void file_open_dialog(FileState *state, SDL_Window *window)
     state->dialog_active = true;
 
     const char *location = (state->current_path[0] != '\0') ? state->current_path : NULL;
-    SDL_ShowOpenFileDialog(file_dialog_callback, state, window, file_filters,
+    SDL_ShowOpenFileDialog(file_dialog_callback, state, state->window->handle, file_filters,
                            (int)(sizeof(file_filters) / sizeof(file_filters[0])), location, false);
 }
 
-void file_save_dialog(FileState *state, SDL_Window *window)
+void file_save_dialog(FileState *state)
 {
     if (!state || state->dialog_active) return;
 
@@ -136,17 +137,17 @@ void file_save_dialog(FileState *state, SDL_Window *window)
     state->dialog_active = true;
 
     const char *location = (state->current_path[0] != '\0') ? state->current_path : NULL;
-    SDL_ShowSaveFileDialog(file_dialog_callback, state, window, file_filters,
+    SDL_ShowSaveFileDialog(file_dialog_callback, state, state->window->handle, file_filters,
                            (int)(sizeof(file_filters) / sizeof(file_filters[0])), location);
 }
 
-void file_save(FileState *state, SDL_Window *window)
+void file_save(FileState *state)
 {
     if (!state) return;
     if (state->current_path[0] != '\0') {
         file_save_path(state, state->current_path);
     } else {
-        file_save_dialog(state, window);
+        file_save_dialog(state);
     }
 }
 

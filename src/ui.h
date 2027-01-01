@@ -1,12 +1,12 @@
 #ifndef UI_H
 #define UI_H
 
+#include "platform.h"
 #include "types.h"
 #include "string8.h"
 #include "arena.h"
 #include "textfont.h"
 
-#include <SDL3/SDL.h>
 
 #define UI_MAX_ELEMENTS 256
 
@@ -53,13 +53,13 @@ typedef struct
 
 typedef struct{
     Arena *arena;
-    SDL_Renderer *renderer;
+    PlatformWindow *window;
     TextFont *font;
     UiElement** elements;
     i32 count;
 } UiContext;
 
-UiContext* ui_context_create(Arena *arena, SDL_Renderer *renderer, TextFont *font);
+UiContext* ui_context_create(Arena *arena, PlatformWindow *window);
 void ui_context_draw(UiContext *context);
 void ui_context_update(UiContext *context);
 
@@ -69,5 +69,5 @@ void ui_context_element_draw(UiContext *context, i32 id);
 void ui_context_element_update(UiContext* context, i32 id);
 
 void ui_context_begin_frame(UiContext *context);
-void ui_context_handle_event(UiContext *context, const SDL_Event *event);
+void ui_context_handle_event(UiContext *context);
 #endif

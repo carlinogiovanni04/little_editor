@@ -3,7 +3,6 @@
 #include "string8.h"
 #include <string.h>
 #include <wchar.h>
-#include <SDL3_ttf/SDL_ttf.h>
 
 static void text_buffer_clamp_cursor(TextBuffer *buffer)
 {
@@ -327,22 +326,15 @@ String8 *text_buffer_to_string(TextBuffer *buffer)
 }
 
 
-void text_buffer_draw(TextBuffer *buf, TTF_Text *text, SDL_Renderer *renderer, Theme theme)
+void text_buffer_draw(TextBuffer *buf, PlatformWindow *window)
 {
-    if (!buf || !text || !renderer) return;
+    if (!buf || !window) return;
 
     String8 *frame_text = text_buffer_to_string(buf);
     if (frame_text && frame_text->data) {
         size_t utf8_len = 0;
         char *utf8 = wchar_to_utf8_arena(buf->arena, frame_text->data, frame_text->size, &utf8_len, 0);
-        if (utf8) {
-            TTF_SetTextString(text, utf8, 0);
-        }
+        if (utf8) platform_window_text_set_string(window->text, utf8, 0);
     }
-    TTF_SetTextColor(text, theme.text.r, theme.text.g, theme.text.b, theme.text.a);
-
-    SDL_SetRenderDrawColor(renderer, theme.background.r, theme.background.g, theme.background.b, theme.background.a);
-    SDL_RenderClear(renderer);
-
-    TTF_DrawRendererText(text, 0.0f, 0.0f);
+    platform_text_draw(window);
 }

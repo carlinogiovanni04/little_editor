@@ -6,8 +6,7 @@
 #include "arena.h"
 #include "string8.h"
 #include "theme.h"
-#include <SDL3/SDL.h>
-#include <SDL3_ttf/SDL_ttf.h>
+#include "platform.h"
 
 
 #define TEXT_BUFFER_INDENT_SIZE 4
@@ -38,6 +37,6 @@ void text_buffer_backspace(TextBuffer *buffer, u64 count);
 void text_buffer_delete_line(TextBuffer *buffer, u64 index);
 void text_buffer_set_text(TextBuffer *buffer, const wchar_t *data, u64 size);
 String8 *text_buffer_to_string(TextBuffer *buffer);
-void text_buffer_draw(TextBuffer *tb, TTF_Text *text, SDL_Renderer* renderer, Theme theme);
+void text_buffer_draw(TextBuffer *buf, PlatformWindow *window);
 
 #endif
