@@ -20,6 +20,7 @@ typedef struct{
     UiElement *btn_new_file;
     UiElement *btn_open_file;
     UiElement *btn_save_file;
+    u64 count;
 } EditorUiElements;
 
 static EditorUiElements editor_ui_elements_create(UiContext *context)
@@ -38,7 +39,7 @@ static EditorUiElements editor_ui_elements_create(UiContext *context)
     UiElement *btn_save_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "Save",
                                                       theme->ui_normal, theme->ui_hovered, theme->ui_active, theme->text);
 
-    return (EditorUiElements){ btn_new_file, btn_open_file, btn_save_file };
+    return (EditorUiElements){ btn_new_file, btn_open_file, btn_save_file, 3 };
 }
 
 static void editor_ui_elements_update(PlatformWindow *window, EditorUiElements elems)
@@ -46,7 +47,7 @@ static void editor_ui_elements_update(PlatformWindow *window, EditorUiElements e
     int gap = 16, btn_w = 180, btn_h = 48, cur_x = 16;
     int base_y = window->height - btn_h - 16;
     UiElement *btns[3] = { elems.btn_new_file, elems.btn_open_file, elems.btn_save_file };
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < elems.count; ++i) {
         btns[i]->x = cur_x;
         btns[i]->y = base_y;
         btns[i]->width = btn_w;

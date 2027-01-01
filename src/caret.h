@@ -13,8 +13,8 @@
 
 typedef enum
 {
-        CARET_TYPE_LINE,
-        CARET_TYPE_BLOCK
+    CARET_TYPE_LINE,
+    CARET_TYPE_BLOCK
 } CaretType;
 
 typedef struct {

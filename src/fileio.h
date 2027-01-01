@@ -21,8 +21,8 @@ typedef struct {
 } FileState;
 
 void file_state_init(FileState *state, TextBuffer *buffer, PlatformWindow *window);
-b32 file_open_path(FileState *state, const char *path);
-b32 file_save_path(FileState *state, const char *path);
+b32  file_open_path(FileState *state, const char *path);
+b32  file_save_path(FileState *state, const char *path);
 void file_open_dialog(FileState *state);
 void file_save_dialog(FileState *state);
 void file_save(FileState *state);
