@@ -200,6 +200,12 @@ char *wchar_to_utf8_arena(Arena *arena, const wchar_t *src, u64 wlen, size_t *ou
             continue;
         }
 
+        if (src[i] == L'\n') {
+            out[pos++] = '\n';
+            col = 0;
+            continue;
+        }
+
         u32 cp = (u32)src[i];
 #if WCHAR_MAX <= 0xFFFFu
         if (cp >= 0xD800u && cp <= 0xDBFFu) {

@@ -334,7 +334,7 @@ void text_buffer_draw(TextBuffer *buf, TTF_Text *text, SDL_Renderer *renderer, T
     String8 *frame_text = text_buffer_to_string(buf);
     if (frame_text && frame_text->data) {
         size_t utf8_len = 0;
-        char *utf8 = wchar_to_utf8_arena(buf->arena, frame_text->data, frame_text->size, &utf8_len, buf->col);
+        char *utf8 = wchar_to_utf8_arena(buf->arena, frame_text->data, frame_text->size, &utf8_len, 0);
         if (utf8) {
             TTF_SetTextString(text, utf8, 0);
         }
