@@ -7,6 +7,9 @@ typedef struct {
     Color background;
     Color text;
     Color caret;
+    Color ui_normal;
+    Color ui_hovered;
+    Color ui_active;
 } Theme;
 
 void theme_init_default(Theme *theme);

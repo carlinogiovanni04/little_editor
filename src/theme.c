@@ -40,9 +40,12 @@ static b32 parse_color(InitString value, Color *out)
 void theme_init_default(Theme *theme)
 {
     if (!theme) return;
-    theme->background = (Color){10, 14, 24, 255};
-    theme->text       = (Color){222, 236, 255, 255};
-    theme->caret      = (Color){88, 224, 255, 255};
+    theme->background = (Color){15, 19, 26, 255};   
+    theme->text       = (Color){226, 232, 240, 255}; 
+    theme->caret      = (Color){56, 189, 248, 255};  
+    theme->ui_active   = (Color){30, 64, 96, 255};   // Pressed / selected fill
+    theme->ui_hovered  = (Color){44, 56, 74, 255};   // Subtle hover elevation
+    theme->ui_normal   = (Color){26, 33, 45, 255};   // Resting control surface
 }
 
 void theme_load(Theme *theme, const char *path)
@@ -61,6 +64,12 @@ void theme_load(Theme *theme, const char *path)
         if (init_file_find_value(&file, "background", &value)) parse_color(value, &theme->background);
         if (init_file_find_value(&file, "text", &value)) parse_color(value, &theme->text);
         if (init_file_find_value(&file, "caret", &value)) parse_color(value, &theme->caret);
+        if (init_file_find_value(&file, "ui_active", &value)) parse_color(value, &theme->ui_active);
+        if (init_file_find_value(&file, "ui_hovered", &value)) parse_color(value, &theme->ui_hovered);
+        if (init_file_find_value(&file, "ui_normal", &value)) parse_color(value, &theme->ui_normal);
+
+
+
     }
 
     init_arena_destroy(arena);
