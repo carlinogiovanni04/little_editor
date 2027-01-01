@@ -1,3 +1,6 @@
+#ifndef UI_H
+#define UI_H
+
 #include "types.h"
 #include "string8.h"
 #include "arena.h"
@@ -67,3 +70,4 @@ void ui_context_element_update(UiContext* context, i32 id);
 
 void ui_context_begin_frame(UiContext *context);
 void ui_context_handle_event(UiContext *context, const SDL_Event *event);
+#endif

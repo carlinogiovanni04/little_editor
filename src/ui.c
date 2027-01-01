@@ -1,33 +1,47 @@
 #include "ui.h"
+#include <string.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
 static b32 mouse_in_rect(i32 x, i32 y, i32 width, i32 height)
 {
+    if (width <= 0 || height <= 0) return false;
+
     f32 mouse_x, mouse_y;
     SDL_GetMouseState(&mouse_x, &mouse_y);
 
-    return mouse_x >= x && mouse_x <= x + width &&
-           mouse_y >= y && mouse_y <= y + height;
+    return mouse_x >= (f32)x && mouse_x < (f32)(x + width) &&
+           mouse_y >= (f32)y && mouse_y < (f32)(y + height);
 }
 
-UiContext* ui_context_create(Arena *arena, SDL_Renderer *renderer, TextFont *font)
+UiContext *ui_context_create(Arena *arena, SDL_Renderer *renderer, TextFont *font)
 {
-    UiContext *context = arena_push(arena, sizeof(UiContext));
+    if (!arena) return NULL;
+
+    UiContext *context = (UiContext *)arena_push(arena, sizeof(UiContext));
+    if (!context) return NULL;
+
+    context->elements = (UiElement **)arena_push(arena, sizeof(UiElement *) * UI_MAX_ELEMENTS);
+    if (!context->elements) return NULL;
+
     context->arena = arena;
-    context->elements = arena_push(arena, sizeof(UiElement *) * UI_MAX_ELEMENTS);
     context->count = 0;
     context->renderer = renderer;
     context->font = font;
     return context;
 }
 
-UiElement *ui_context_element_add(UiContext* context, UiElementType type, i32 width, i32 height, i32 x, i32 y,
-                            const char* text, Color normal_color, Color hovered_color, Color active_color, Color text_color)
+UiElement *ui_context_element_add(UiContext *context, UiElementType type, i32 width, i32 height, i32 x, i32 y,
+                                  const char *text, Color normal_color, Color hovered_color, Color active_color, Color text_color)
 {
-    if (!context || context->count >= UI_MAX_ELEMENTS) return NULL;
+    if (!context || !context->arena || context->count >= UI_MAX_ELEMENTS) return NULL;
 
     i32 id = context->count++;
-    UiElement *element = arena_push(context->arena, sizeof(UiElement));
+    UiElement *element = (UiElement *)arena_push(context->arena, sizeof(UiElement));
+    if (!element) {
+        context->count--;
+        return NULL;
+    }
+
     element->id = id;
     element->type = type;
     element->x = x;
@@ -47,11 +61,10 @@ UiElement *ui_context_element_add(UiContext* context, UiElementType type, i32 wi
     element->held = false;
 
     context->elements[id] = element;
-
     return element;
 }
 
-UiElement* ui_context_element_get(UiContext* context, i32 id)
+UiElement *ui_context_element_get(UiContext *context, i32 id)
 {
     if (!context || id < 0 || id >= context->count) return NULL;
     return context->elements[id];
@@ -59,9 +72,10 @@ UiElement* ui_context_element_get(UiContext* context, i32 id)
 
 static void ui_draw_centered_text(UiContext *context, const UiElement *e)
 {
+    if (!context || !context->renderer) return;
     if (!context->font || !context->font->obj || !e->text || e->text[0] == '\0') return;
 
-    size_t len = c_string_length(e->text);
+    size_t len = strlen(e->text);
     SDL_Color col = { e->text_color.r, e->text_color.g, e->text_color.b, e->text_color.a };
     SDL_Surface *surf = TTF_RenderText_Blended(context->font->obj, e->text, len, col);
     if (!surf) return;
@@ -85,7 +99,7 @@ static void ui_draw_centered_text(UiContext *context, const UiElement *e)
 void ui_context_element_draw(UiContext *context, i32 id)
 {
     UiElement *e = ui_context_element_get(context, id);
-    if (!e) return;
+    if (!e || !context->renderer) return;
 
     switch (e->type)
     {
@@ -115,6 +129,16 @@ void ui_context_begin_frame(UiContext *context)
 void ui_context_handle_event(UiContext *context, const SDL_Event *event)
 {
     if (!context || !event) return;
+
+    switch (event->type)
+    {
+    case SDL_EVENT_MOUSE_MOTION:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        break;
+    default:
+        return;
+    }
 
     for (i32 i = 0; i < context->count; ++i)
     {
@@ -151,7 +175,7 @@ void ui_context_handle_event(UiContext *context, const SDL_Event *event)
     }
 }
 
-void ui_context_element_update(UiContext* context, i32 id)
+void ui_context_element_update(UiContext *context, i32 id)
 {
     UiElement *e = ui_context_element_get(context, id);
     if (!e) return;
@@ -167,6 +191,10 @@ void ui_context_element_update(UiContext* context, i32 id)
         if (e->held)
         {
             e->current_color = e->clicked_color;
+        }
+        else if (e->active)
+        {
+            e->current_color = e->active_color;
         }
         else if (e->hovered)
         {

@@ -13,6 +13,7 @@ typedef struct {
     char current_path[FILE_PATH_MAX];
     char pending_path[FILE_PATH_MAX];
     SDL_AtomicInt pending_action;
+    SDL_Mutex *mutex;
     int request_action;
     b32 dialog_active;
 } FileState;

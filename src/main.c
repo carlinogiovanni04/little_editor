@@ -3,6 +3,7 @@
 #include "types.h"
 #include "string8.h"
 #include "textfont.h"
+#include "utf8.h"
 #include "ui.h"
 #include "caret.h"
 #include "textbuffer.h"
@@ -14,6 +15,7 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3_ttf/SDL_ttf.h>
 #include <stdio.h>
+
 
 static b32 find_data_file(const char *name, char *out, size_t cap)
 {
@@ -68,16 +70,15 @@ int main(int argc, char **argv)
 
     TextFont *font = text_font_init(arena, font_path, 32.0f);
     TTF_TextEngine *engine = TTF_CreateRendererTextEngine(renderer);
-
     TextBuffer *buf = text_buffer_create(arena);
     FileState file_state;
     file_state_init(&file_state, buf);
+    
     if (argc > 1) {
         file_open_path(&file_state, argv[1]);
     }
 
     TTF_Text *text = TTF_CreateText(engine, font->obj, "", 0);
-
     SDL_Event event = {0};
     UiContext *context = ui_context_create(arena, renderer, font);
     
@@ -87,30 +88,34 @@ int main(int argc, char **argv)
     int gap = 16;
     int btn_w = 180;
     int btn_h = 48;
-    int base_y = win_h - btn_h - 16; // Dentro la finestra, in basso
-    int cur_x = 16;                  // Margine sinistro
+    int base_y = win_h - btn_h - 16; // Window bottom margin
+    int cur_x = 16;                  // Left margin
 
     UiElement *btn_new_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "New",
-                           theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
+                                                     theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
     cur_x += btn_w + gap;
     UiElement *btn_open_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "Open",
-                           theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
+                                                      theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
     cur_x += btn_w + gap;
     UiElement *btn_save_file = ui_context_element_add(context, UI_ELEMENT_TYPE_BUTTON, btn_w, btn_h, cur_x, base_y, "Save",
-                           theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
+                                                      theme.ui_normal, theme.ui_hovered, theme.ui_active, theme.text);
     cur_x += btn_w + gap;
 
 
 //
 
-    Caret caret =
-    {
-        .last_activity_ms = SDL_GetTicks(),
-        .blink_period_ms = 900,
-        .type = CARET_TYPE_BLOCK,
-        .animated = true
-    };
+/*
+  Caret caret =
+  {
+  .last_activity_ms = SDL_GetTicks(),
+  .blink_period_ms = 900,
+  .type = CARET_TYPE_BLOCK,
+  .animated = true
+  };
+*/  
+    Caret *caret = caret_init(arena, renderer, SDL_GetTicks(), 900, CARET_TYPE_LINE, true);
 
+    
     static b32 running = true;
     b32 shiftDown = false;
     b32 ctrlDown = false;
@@ -147,11 +152,22 @@ int main(int argc, char **argv)
             case SDL_EVENT_TEXT_INPUT:
             {
                 if (event.text.text && event.text.text[0] != '\0') {
-                    text_buffer_insert_num_chars(buf, event.text.text[0], 1);
-                    caret_notify_activity(&caret);
+                    const char *p = event.text.text;
+                    while (*p) {
+                        wchar_t hi = 0, lo = 0;
+                        int count = 0;
+                        size_t step = utf8_next_wchar(p, &hi, &lo, &count);
+                        if (step == 0 || count == 0) break;
+
+                        text_buffer_insert_num_chars(buf, hi, 1);
+                        if (count == 2) {
+                            text_buffer_insert_num_chars(buf, lo, 1);
+                        }
+                        p += step;
+                    }
+                    caret_notify_activity(caret);
                 }
             } break;
-
             case SDL_EVENT_KEY_DOWN:
             {
 
@@ -198,42 +214,42 @@ int main(int argc, char **argv)
                     {
                         text_buffer_backspace(buf, ctrlDown ? 5 : 1);
                     }
-                    caret_notify_activity(&caret);
+                    caret_notify_activity(caret);
                 }
                 else if (event.key.scancode == SDL_SCANCODE_K && ctrlDown && shiftDown)
                 {
                     text_buffer_delete_line(buf, buf->current);
-                    caret_notify_activity(&caret);
+                    caret_notify_activity(caret);
                 }
                 else if (event.key.scancode == SDL_SCANCODE_TAB)
                 {
                     text_buffer_insert_num_chars(buf, ' ', TEXT_BUFFER_INDENT_SIZE);
-                    caret_notify_activity(&caret);
+                    caret_notify_activity(caret);
                 }
                 else if (event.key.scancode == SDL_SCANCODE_RETURN)
                 {
                     text_buffer_new_line_at_cursor(buf);
-                    caret_notify_activity(&caret);
+                    caret_notify_activity(caret);
                 }
                 else if (event.key.scancode == SDL_SCANCODE_LEFT)
                 {
                     text_buffer_move_cursor(buf, 0, -1);
-                    caret_notify_activity(&caret);
+                    caret_notify_activity(caret);
                 }
                 else if (event.key.scancode == SDL_SCANCODE_RIGHT)
                 {
                     text_buffer_move_cursor(buf, 0, 1);
-                    caret_notify_activity(&caret);
+                    caret_notify_activity(caret);
                 }
                 else if (event.key.scancode == SDL_SCANCODE_UP)
                 {
                     text_buffer_move_cursor(buf, -1, 0);
-                    caret_notify_activity(&caret);
+                    caret_notify_activity(caret);
                 }
                 else if (event.key.scancode == SDL_SCANCODE_DOWN)
                 {
                     text_buffer_move_cursor(buf, 1, 0);
-                    caret_notify_activity(&caret);
+                    caret_notify_activity(caret);
                 }
             }break;
             
@@ -241,62 +257,27 @@ int main(int argc, char **argv)
         }
 
         file_state_update(&file_state);
-
         ui_context_update(context);
         
-        if (btn_new_file->clicked)       text_buffer_set_text(buf, "", 1);
+        if (btn_new_file->clicked)       text_buffer_set_text(buf, L"", 1);
         else if (btn_open_file->clicked) file_open_dialog(&file_state, window);
         else if (btn_save_file->clicked) file_save_dialog(&file_state, window);
 
         u64 mark = arena->pos;
-        String8 *frame_text = text_buffer_to_string(buf);
-        if (frame_text) {
-            TTF_SetTextString(text, (const char *)frame_text->data, frame_text->size);
-        }
-        
-        TTF_SetTextColor(text, theme.text.r, theme.text.g, theme.text.b, theme.text.a);
-
-        SDL_SetRenderDrawColor(renderer, theme.background.r, theme.background.g, theme.background.b, theme.background.a);
-        SDL_RenderClear(renderer);
-
-        
-        TTF_DrawRendererText(text, 0.0f, 0.0f);
-
+        text_buffer_draw(buf, text, renderer, theme);        
         arena_pop_to(arena, mark);
 
         u64 now_ms = SDL_GetTicks();
         f32 dt_ms = (f32)(now_ms - last_frame_ms);
         last_frame_ms = now_ms;
-
         SDL_FRect target_rect;
-        caret_compute_rect(buf, font->obj, 0.0f, 0.0f, caret.width, &target_rect);
-        caret_update(&caret, &target_rect, dt_ms);
         
-        // NOTE(Giovanni): move this to caret_draw()...
-        // A lot of this code can be improved
-        // But from Casey Muratori's approach
-        // I like compression-oriented programming
-        SDL_FRect caret_rect;
-        SDL_FRect smear_rect;
-        b32 has_smear = false;
-        caret_get_rects(&caret, &caret_rect, &smear_rect, &has_smear);
-        u8 alpha = caret_alpha(&caret);
-
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-
-        if (has_smear)
-        {
-            SDL_SetRenderDrawColor(renderer, theme.caret.r, theme.caret.g, theme.caret.b, (u8)(alpha * 0.35f));
-            SDL_RenderFillRect(renderer, &smear_rect);
-        }
-
-        SDL_SetRenderDrawColor(renderer, theme.caret.r, theme.caret.g, theme.caret.b, alpha);
-        SDL_RenderFillRect(renderer, &caret_rect);
-        ///////////////////////////////////////////
-
+        caret_compute_rect(buf, font->obj, 0.0f, 0.0f, caret->width, &target_rect);
+        caret_update(caret, &target_rect, dt_ms);
+        caret_draw(caret, &theme);
 
         ui_context_draw(context);
-
+        
         
         SDL_RenderPresent(renderer);
     }

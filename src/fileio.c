@@ -1,8 +1,13 @@
 #include "fileio.h"
 #include "arena.h"
 #include "string8.h"
+#include "utf8.h"
 
+#include <SDL3/SDL.h>
+
+#include <stdint.h>
 #include <string.h>
+#include <wchar.h>
 
 enum {
     FILE_ACTION_NONE = 0,
@@ -26,51 +31,74 @@ static void copy_path(char *dst, const char *src)
     dst[i] = '\0';
 }
 
+
 static void SDLCALL file_dialog_callback(void *userdata, const char *const *filelist, int filter)
 {
     (void)filter;
     FileState *state = (FileState *)userdata;
+    if (!state) return;
 
-    state->pending_path[0] = '\0';
+    char tmp[FILE_PATH_MAX];
+    tmp[0] = '\0';
     if (filelist && filelist[0]) {
-        copy_path(state->pending_path, filelist[0]);
+        copy_path(tmp, filelist[0]);
     }
 
-    SDL_MemoryBarrierRelease();
-    SDL_SetAtomicInt(&state->pending_action, state->request_action);
+    if (state->mutex) SDL_LockMutex(state->mutex);
+    copy_path(state->pending_path, tmp);
+    int action = state->request_action;
+    if (state->mutex) SDL_UnlockMutex(state->mutex);
+
+    SDL_SetAtomicInt(&state->pending_action, action);
 }
 
 void file_state_init(FileState *state, TextBuffer *buffer)
 {
+    if (!state) return;
     memset(state, 0, sizeof(*state));
     state->buffer = buffer;
+    state->mutex = SDL_CreateMutex();
     SDL_SetAtomicInt(&state->pending_action, FILE_ACTION_NONE);
 }
 
 b32 file_open_path(FileState *state, const char *path)
 {
-    if (!state || !path || path[0] == '\0') return false;
+    if (!state || !state->buffer || !state->buffer->arena || !path || path[0] == '\0') {
+        return false;
+    }
 
     size_t size = 0;
     void *data = SDL_LoadFile(path, &size);
     if (!data) return false;
 
-    text_buffer_set_text(state->buffer, (const u8 *)data, (u64)size);
+    Arena *arena = state->buffer->arena;
+    u64 wlen = 0;
+    wchar_t *wtext = utf8_to_wchar_arena(arena, (const u8 *)data, size, &wlen);
     SDL_free(data);
+
+    if (!wtext) return false;
+
+    text_buffer_set_text(state->buffer, wtext, wlen);
     copy_path(state->current_path, path);
     return true;
 }
 
 b32 file_save_path(FileState *state, const char *path)
 {
-    if (!state || !path || path[0] == '\0') return false;
+    if (!state || !state->buffer || !state->buffer->arena || !path || path[0] == '\0') {
+        return false;
+    }
 
     Arena *arena = state->buffer->arena;
     u64 mark = arena->pos;
     String8 *content = text_buffer_to_string(state->buffer);
     b32 ok = false;
-    if (content) {
-        ok = SDL_SaveFile(path, content->data, (size_t)content->size);
+    if (content && content->data) {
+        size_t utf8_len = 0;
+        char *utf8 = wchar_to_utf8_arena(arena, content->data, content->size, &utf8_len, 0);
+        if (utf8) {
+            ok = SDL_SaveFile(path, utf8, utf8_len);
+        }
     }
     arena_pop_to(arena, mark);
 
@@ -82,8 +110,11 @@ void file_open_dialog(FileState *state, SDL_Window *window)
 {
     if (!state || state->dialog_active) return;
 
+    if (state->mutex) SDL_LockMutex(state->mutex);
     state->request_action = FILE_ACTION_OPEN;
     state->pending_path[0] = '\0';
+    if (state->mutex) SDL_UnlockMutex(state->mutex);
+
     SDL_SetAtomicInt(&state->pending_action, FILE_ACTION_NONE);
     state->dialog_active = true;
 
@@ -96,8 +127,11 @@ void file_save_dialog(FileState *state, SDL_Window *window)
 {
     if (!state || state->dialog_active) return;
 
+    if (state->mutex) SDL_LockMutex(state->mutex);
     state->request_action = FILE_ACTION_SAVE;
     state->pending_path[0] = '\0';
+    if (state->mutex) SDL_UnlockMutex(state->mutex);
+
     SDL_SetAtomicInt(&state->pending_action, FILE_ACTION_NONE);
     state->dialog_active = true;
 
@@ -123,9 +157,12 @@ void file_state_update(FileState *state)
     int action = SDL_GetAtomicInt(&state->pending_action);
     if (action == FILE_ACTION_NONE) return;
 
-    SDL_MemoryBarrierAcquire();
     char path[FILE_PATH_MAX];
+    if (state->mutex) SDL_LockMutex(state->mutex);
     copy_path(path, state->pending_path);
+    state->pending_path[0] = '\0';
+    if (state->mutex) SDL_UnlockMutex(state->mutex);
+
     SDL_SetAtomicInt(&state->pending_action, FILE_ACTION_NONE);
     state->dialog_active = false;
 
